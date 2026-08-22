@@ -1,0 +1,630 @@
+<!DOCTYPE html>
+<html lang="fa" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>چک لیست ایمنی حراست - شرکت گلپخش اول</title>
+    
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- html2canvas and jsPDF for Export -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <!-- Signature Pad -->
+    <script src="https://cdn.jsdelivr.net/npm/signature_pad@4.1.5/dist/signature_pad.umd.min.js"></script>
+    
+    <!-- jQuery (Required for Persian Datepicker) -->
+    <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
+    <!-- Persian Date and Datepicker -->
+    <link rel="stylesheet" href="https://unpkg.com/persian-datepicker@1.2.0/dist/css/persian-datepicker.min.css" />
+    <script src="https://unpkg.com/persian-date@1.1.0/dist/persian-date.min.js"></script>
+    <script src="https://unpkg.com/persian-datepicker@1.2.0/dist/js/persian-datepicker.min.js"></script>
+    
+    <!-- Font -->
+    <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;700;900&display=swap" rel="stylesheet">
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: { sans: ['Vazirmatn', 'sans-serif'] },
+                    colors: { primary: '#00529b', secondary: '#ffc20e' }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            font-family: 'Vazirmatn', sans-serif;
+            background-color: #f3f4f6;
+            -webkit-tap-highlight-color: transparent;
+        }
+        
+        .radio-custom:checked + label { background-color: #10B981; color: white; border-color: #10B981; }
+        .radio-custom-fail:checked + label { background-color: #EF4444; color: white; border-color: #EF4444; }
+        
+        #loading-overlay {
+            display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: rgba(255, 255, 255, 0.95); z-index: 9999;
+            justify-content: center; align-items: center; flex-direction: column;
+        }
+        .spinner {
+            border: 5px solid rgba(0, 0, 0, 0.1); width: 50px; height: 50px;
+            border-radius: 50%; border-left-color: #00529b; animation: spin 1s linear infinite;
+        }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+
+        .input-error { border-color: #EF4444 !important; animation: shake 0.5s; background-color: #fef2f2 !important; }
+        @keyframes shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-5px); } 75% { transform: translateX(5px); } }
+
+        .floor-content { transition: max-height 0.3s ease-in-out; }
+    </style>
+</head>
+<body class="text-gray-800">
+
+    <div id="loading-overlay">
+        <div class="spinner mb-4"></div>
+        <p class="font-bold text-primary text-xl" id="loading-text">در حال پردازش...</p>
+    </div>
+
+    <!-- Selection Screen -->
+    <div id="selection-screen" class="min-h-screen flex items-center justify-center p-4">
+        <div class="bg-white p-8 rounded-2xl shadow-2xl w-full max-w-sm text-center border-t-8 border-primary">
+            <div id="logo-wrapper-1"></div>
+            <h2 class="text-2xl font-bold mb-8 text-gray-800">انتخاب محل بازدید</h2>
+            <button onclick="selectBuilding(1)" type="button" class="w-full bg-primary text-white py-4 rounded-xl mb-4 text-lg font-bold shadow-lg hover:bg-blue-800 transition transform hover:-translate-y-1 active:scale-95">
+                بازدید ساختمان شماره 1
+            </button>
+            <button onclick="selectBuilding(2)" type="button" class="w-full bg-secondary text-gray-900 py-4 rounded-xl text-lg font-bold shadow-lg hover:bg-yellow-500 transition transform hover:-translate-y-1 active:scale-95">
+                بازدید ساختمان شماره 2
+            </button>
+        </div>
+    </div>
+
+    <!-- Form Screen -->
+    <div id="form-screen" class="hidden pb-28 max-w-md mx-auto sm:max-w-2xl bg-white min-h-screen shadow-lg">
+        
+        <!-- Header -->
+        <header class="bg-white p-5 border-b-4 border-primary shadow-sm flex flex-col items-center justify-center relative">
+            <button onclick="goBack()" type="button" class="absolute top-4 right-4 text-sm text-gray-600 hover:text-gray-900 flex items-center bg-gray-100 px-3 py-1.5 rounded-lg shadow-sm font-medium border border-gray-200">
+                <svg class="w-4 h-4 ml-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5l7 7-7 7"></path></svg>
+                بازگشت
+            </button>
+            <div id="logo-wrapper-2" class="mt-4"></div>
+            <h1 class="text-2xl font-black text-center text-gray-800 bg-gray-100 px-6 py-2 rounded-full border border-gray-200 mt-2" id="building-title">
+                چک لیست ایمنی
+            </h1>
+        </header>
+
+        <!-- General Info Section -->
+        <section class="p-5 bg-blue-50/50 border-b border-gray-200">
+            <div class="grid grid-cols-1 gap-5">
+                <div class="bg-white p-4 rounded-xl border border-gray-300 shadow-sm focus-within:border-primary focus-within:ring-1 ring-primary transition-all">
+                    <label class="block text-base font-bold text-gray-700 mb-2">نام و نام خانوادگی نگهبان: <span class="text-red-500">*</span></label>
+                    <input type="text" id="guard-name" required class="w-full p-3 text-lg font-bold text-gray-900 border border-gray-200 rounded-lg focus:outline-none bg-gray-50" placeholder="نام خود را وارد کنید...">
+                </div>
+                <div class="bg-white p-4 rounded-xl border border-gray-300 shadow-sm focus-within:border-primary focus-within:ring-1 ring-primary transition-all">
+                    <label class="block text-base font-bold text-gray-700 mb-2">تاریخ و ساعت بازدید: <span class="text-red-500">*</span></label>
+                    <input type="text" id="inspection-datetime" required class="w-full p-3 border border-gray-200 rounded-lg focus:outline-none bg-gray-50 text-center text-xl font-bold text-primary cursor-pointer" dir="ltr" placeholder="جهت انتخاب کلیک کنید..." readonly>
+                </div>
+            </div>
+        </section>
+
+        <!-- Checklist Container -->
+        <form id="checklist-form" class="p-5" onsubmit="return false;">
+            <div id="checklist-container">
+                <!-- Javascript will inject the building specific questions here -->
+            </div>
+
+            <!-- Signature Section -->
+            <div class="bg-white rounded-xl shadow-md border border-gray-300 overflow-hidden mt-6 mb-8">
+                <div class="bg-gray-100 text-gray-800 p-4 border-b border-gray-300">
+                    <h2 class="text-lg font-bold flex items-center">
+                        <svg class="w-5 h-5 ml-2 text-primary" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z"></path></svg>
+                        تایید و امضا
+                    </h2>
+                </div>
+                <div class="p-5">
+                    <p class="text-sm text-gray-700 font-medium mb-3">محل امضای بازدید کننده (نگهبان): <span class="text-red-500">*</span></p>
+                    <div id="signature-container" class="border-2 border-dashed border-gray-400 rounded-xl bg-white h-56 relative overflow-hidden transition-colors" style="touch-action: none;">
+                        <canvas id="signature-pad" class="w-full h-full cursor-crosshair" style="touch-action: none;"></canvas>
+                        <button type="button" id="clear-signature" class="absolute bottom-3 right-3 bg-red-50 text-red-600 text-sm px-4 py-2 rounded-lg shadow-sm hover:bg-red-100 font-bold border border-red-200 transition-colors z-10">پاک کردن امضا</button>
+                    </div>
+                    <p id="signature-error" class="text-red-600 text-sm mt-2 hidden font-bold">لطفاً فرم را امضا کنید.</p>
+                </div>
+            </div>
+        </form>
+    </div>
+
+    <!-- Floating Action Button -->
+    <div id="action-bar" class="hidden fixed bottom-0 left-0 w-full bg-white border-t border-gray-200 p-4 flex justify-center z-50 shadow-[0_-4px_10px_-1px_rgba(0,0,0,0.1)]">
+        <button onclick="exportPDF(event)" type="button" class="w-full max-w-md bg-primary text-white font-bold py-4 px-4 rounded-xl shadow-lg flex items-center justify-center gap-2 active:bg-blue-800 transition transform hover:-translate-y-1 text-lg">
+            <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 10v6m0 0l-3-3m3 3l3-3m2 8H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
+            تکمیل و دانلود گزارش PDF
+        </button>
+    </div>
+
+    <!-- PDF Report Template (Hidden from UI, used only for html2canvas) -->
+    <div id="report-template" class="bg-white p-10" style="width: 800px; position: absolute; top: -9999px; left: -9999px;" dir="rtl">
+        <!-- Header -->
+        <div class="flex flex-col items-center border-b-4 border-primary pb-6 mb-8">
+            <div id="logo-wrapper-3"></div>
+            <h1 class="text-3xl font-black text-gray-800 mt-3" id="rep-title-text">گزارش بازدید ایمنی حراست</h1>
+        </div>
+
+        <!-- Info Box -->
+        <div class="bg-blue-50/50 border-2 border-primary/20 rounded-2xl p-6 mb-8 flex justify-between items-center shadow-sm">
+            <div class="text-xl">
+                <span class="text-gray-600 font-bold">نام نگهبان:</span>
+                <span class="font-black text-gray-900 mr-2" id="rep-name"></span>
+            </div>
+            <div class="text-xl">
+                <span class="text-gray-600 font-bold">تاریخ و زمان بازدید:</span>
+                <span class="font-black text-primary mr-2 text-left inline-block" dir="ltr" id="rep-date"></span>
+            </div>
+        </div>
+
+        <!-- Passes Section -->
+        <div class="mb-8 bg-white border border-gray-200 rounded-xl p-6 shadow-sm">
+            <h2 class="font-bold text-green-700 text-2xl mb-6 border-b-2 border-green-200 pb-3 flex items-center">
+                <svg class="w-8 h-8 ml-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M5 13l4 4L19 7"></path></svg>
+                موارد دارای انطباق (تأیید شده)
+            </h2>
+            <ul id="rep-passes" class="grid grid-cols-2 gap-x-8 gap-y-4 text-base text-gray-800 font-medium"></ul>
+        </div>
+
+        <!-- Fails Section -->
+        <div class="mb-8">
+            <h2 class="font-bold text-red-600 text-2xl mb-6 border-b-2 border-red-200 pb-3 flex items-center">
+                <svg class="w-8 h-8 ml-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="3" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z"></path></svg>
+                موارد عدم انطباق (نیازمند پیگیری)
+            </h2>
+            <ul id="rep-fails" class="space-y-4"></ul>
+        </div>
+
+        <!-- Signature Block -->
+        <div class="mt-12 flex justify-end">
+            <div class="text-center w-72 border-2 border-gray-300 rounded-2xl p-5 bg-gray-50 shadow-sm">
+                <p class="font-bold text-gray-700 text-lg mb-3 border-b border-gray-300 pb-3">امضای بازدید کننده</p>
+                <img id="rep-sig" class="h-40 object-contain mx-auto mix-blend-multiply" />
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 1. LOGO GENERATION WITH OFFICIAL URL & SVG FALLBACK
+        const officialLogoURL = "https://golrang.com/files/Brands/logo/golpakhsh-1404-logo.png";
+        
+        const offlineLogoSVG = `
+        <svg viewBox="0 0 100 100" class="w-24 h-24 mx-auto mb-2 drop-shadow-md" xmlns="http://www.w3.org/2000/svg">
+          <g fill="#00529b">
+            <ellipse cx="50" cy="22" rx="7.5" ry="18" />
+            <ellipse cx="50" cy="22" rx="7.5" ry="18" transform="rotate(30 50 50)" />
+            <ellipse cx="50" cy="22" rx="7.5" ry="18" transform="rotate(60 50 50)" />
+            <ellipse cx="50" cy="22" rx="7.5" ry="18" transform="rotate(90 50 50)" />
+            <ellipse cx="50" cy="22" rx="7.5" ry="18" transform="rotate(120 50 50)" />
+            <ellipse cx="50" cy="22" rx="7.5" ry="18" transform="rotate(150 50 50)" />
+          </g>
+          <circle cx="50" cy="50" r="14" fill="#ffc20e" />
+        </svg>
+        <div class="text-[#00529b] font-black text-2xl mb-2 tracking-tighter text-center">شرکت گلپخش اول</div>
+        `;
+
+        const renderLogoHTML = () => `
+            <img src="${officialLogoURL}" alt="شرکت گلپخش اول" class="h-24 max-w-full mx-auto mb-3 object-contain" onerror="this.style.display='none'; this.nextElementSibling.style.display='block';">
+            <div style="display:none;">${offlineLogoSVG}</div>
+        `;
+
+        // Inject logo HTML
+        document.getElementById('logo-wrapper-1').innerHTML = renderLogoHTML();
+        document.getElementById('logo-wrapper-2').innerHTML = renderLogoHTML();
+        document.getElementById('logo-wrapper-3').innerHTML = renderLogoHTML();
+
+        const commonOfficeItems = [
+            { id: 'lights', label: 'خاموش بودن روشنایی‌ها' },
+            { id: 'hvac', label: 'خاموش بودن سیستم سرمایش و گرمایش' },
+            { id: 'doors', label: 'قفل بودن درب اتاق‌ها' },
+            { id: 'windows', label: 'بسته بودن پنجره‌ها' },
+            { id: 'ext_floor', label: 'وجود کپسول اطفاحریق داخل طبقه' },
+            { id: 'ext_firebox', label: 'وجود کپسول اطفاحریق داخل فایرباکس' }
+        ];
+
+        const b1Floors = [
+            { id: 'f5', name: 'طبقه 5', items: commonOfficeItems },
+            { id: 'f4', name: 'طبقه 4', items: commonOfficeItems },
+            { id: 'f3', name: 'طبقه 3', items: commonOfficeItems },
+            { id: 'f2', name: 'طبقه 2', items: commonOfficeItems },
+            { id: 'f1', name: 'طبقه 1', items: commonOfficeItems },
+            { id: 'lobby', name: 'لابی ساختمان 1', items: [
+                { id: 'lobby_door', label: 'قفل بودن درب لابی (پس از پایان ساعت کاری)' },
+                { id: 'ext', label: 'وجود کپسول اطفاحریق در محل' }
+            ]},
+            { id: 'p1', name: 'پارکینگ منفی 1', items: [
+                { id: 'p1_door', label: 'بسته بودن درب ورودی به پارکینگ طبقات منفی' },
+                { id: 'oil', label: 'عدم وجود روغن‌ریزی خودروهای پارک شده' },
+                { id: 'flam', label: 'عدم وجود مواد اشتعال‌زا' },
+                { id: 'firebox', label: 'وجود کپسول اطفاحریق داخل فایرباکس' }
+            ]},
+            { id: 'p2', name: 'پارکینگ منفی 2', items: [
+                { id: 'oil', label: 'عدم وجود روغن‌ریزی خودروهای پارک شده' },
+                { id: 'flam', label: 'عدم وجود مواد اشتعال‌زا' },
+                { id: 'firebox', label: 'وجود کپسول اطفاحریق داخل فایرباکس' }
+            ]},
+            { id: 'p3', name: 'پارکینگ منفی 3 و انبار 3', items: [
+                { id: 'storage_lock', label: 'قفل بودن درب انبار 3' },
+                { id: 'oil', label: 'عدم وجود روغن‌ریزی خودروهای پارک شده' },
+                { id: 'flam', label: 'عدم وجود مواد اشتعال‌زا' },
+                { id: 'firebox', label: 'وجود کپسول اطفاحریق داخل فایرباکس' }
+            ]},
+            { id: 'p4', name: 'پارکینگ منفی 4 و انبار 4', items: [
+                { id: 'storage_lock', label: 'قفل بودن درب انبار 4' },
+                { id: 'oil', label: 'عدم وجود روغن‌ریزی خودروهای پارک شده' },
+                { id: 'flam', label: 'عدم وجود مواد اشتعال‌زا' },
+                { id: 'firebox', label: 'وجود کپسول اطفاحریق داخل فایرباکس' }
+            ]}
+        ];
+
+        const b2Floors = [
+            { id: 'sbu', name: 'طبقه SBU', items: commonOfficeItems },
+            { id: 'modern', name: 'طبقه مدرن ترید', items: commonOfficeItems },
+            { id: 'it', name: 'طبقه IT', items: [
+                ...commonOfficeItems,
+                { id: 'it_door', label: 'قفل بودن درب اصلی طبقه IT' }
+            ]},
+            { id: 'yard_tank', name: 'حیاط ساختمان 2 (مخزن گازوئیل)', items: [
+                { id: 'tank_leak', label: 'عدم نشتی مخزن گازوئیل' },
+                { id: 'tank_ext', label: 'وجود کپسول اطفاحریق در محل مخزن' }
+            ]},
+            { id: 'yard_gen', name: 'حیاط ساختمان 2 (دیزل ژنراتور)', items: [
+                { id: 'gen_door', label: 'بسته و قفل بودن درب تجهیز دیزل ژنراتور' }
+            ]}
+        ];
+
+        let currentBuilding = 0;
+        let signaturePad;
+
+        function resizeCanvas() {
+            const canvas = document.getElementById('signature-pad');
+            const wrapper = document.getElementById('signature-container');
+            if (!canvas || !wrapper || wrapper.offsetWidth === 0) return;
+
+            const ratio = Math.max(window.devicePixelRatio || 1, 1);
+            
+            let data = null;
+            if (signaturePad && !signaturePad.isEmpty()) {
+                data = signaturePad.toData();
+            }
+
+            canvas.width = wrapper.offsetWidth * ratio;
+            canvas.height = wrapper.offsetHeight * ratio;
+            const ctx = canvas.getContext("2d");
+            ctx.scale(ratio, ratio);
+
+            if (signaturePad) {
+                signaturePad.clear();
+                if (data) {
+                    signaturePad.fromData(data);
+                }
+            }
+        }
+
+        document.addEventListener('DOMContentLoaded', () => {
+            // Setup Persian Date Picker
+            $('#inspection-datetime').persianDatepicker({
+                format: 'YYYY/MM/DD HH:mm',
+                timePicker: { enabled: true, meridiem: { enabled: true } },
+                initialValue: true,
+                autoClose: true
+            });
+
+            // Initialize Signature Pad
+            const canvas = document.getElementById('signature-pad');
+            
+            signaturePad = new SignaturePad(canvas, {
+                backgroundColor: 'rgba(255, 255, 255, 1)', 
+                penColor: 'rgb(0, 50, 150)', 
+                minWidth: 1.5,
+                maxWidth: 3.5
+            });
+
+            window.addEventListener("resize", resizeCanvas);
+
+            document.getElementById('clear-signature').addEventListener('click', () => {
+                signaturePad.clear();
+            });
+        });
+
+        function selectBuilding(b) {
+            currentBuilding = b;
+            document.getElementById('selection-screen').classList.add('hidden');
+            document.getElementById('form-screen').classList.remove('hidden');
+            document.getElementById('action-bar').classList.remove('hidden');
+            
+            const title = b === 1 ? "بازدید ساختمان شماره 1" : "بازدید ساختمان شماره 2";
+            document.getElementById('building-title').innerText = title;
+            
+            renderChecklist(b);
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+
+            // Recalculate signature canvas size now that container is visible
+            setTimeout(resizeCanvas, 150);
+        }
+
+        function goBack() {
+            document.getElementById('form-screen').classList.add('hidden');
+            document.getElementById('action-bar').classList.add('hidden');
+            document.getElementById('selection-screen').classList.remove('hidden');
+        }
+
+        function renderChecklist(bId) {
+            const container = document.getElementById('checklist-container');
+            container.innerHTML = '';
+            const floors = bId === 1 ? b1Floors : b2Floors;
+            
+            let htmlStr = '';
+            floors.forEach(floor => {
+                let itemsHTML = '';
+                floor.items.forEach((item, index) => {
+                    const itemId = `item-${bId}-${floor.id}-${item.id}`;
+                    itemsHTML += `
+                        <div class="check-item bg-white p-4 rounded-xl border border-gray-200 shadow-sm ${index !== 0 ? 'mt-3' : ''} transition-colors" data-label="${item.label}" data-floor-name="${floor.name}">
+                            <p class="font-bold text-gray-800 mb-3 text-sm">${item.label}</p>
+                            <div class="flex gap-3 mb-3">
+                                <input type="radio" id="${itemId}-pass" name="${itemId}" value="pass" class="hidden radio-custom">
+                                <label for="${itemId}-pass" class="flex-1 text-center py-2.5 border-2 border-gray-200 rounded-lg cursor-pointer transition-colors text-sm font-bold shadow-sm">انطباق</label>
+                                
+                                <input type="radio" id="${itemId}-fail" name="${itemId}" value="fail" class="hidden radio-custom-fail">
+                                <label for="${itemId}-fail" class="flex-1 text-center py-2.5 border-2 border-gray-200 rounded-lg cursor-pointer transition-colors text-sm font-bold shadow-sm">عدم انطباق</label>
+                            </div>
+                            <input type="text" placeholder="ثبت توضیحات تکمیلی (در صورت وجود)..." class="w-full text-sm p-3 border-2 border-gray-100 rounded-lg focus:outline-none focus:border-primary focus:bg-white bg-gray-50 transition-colors mt-1">
+                        </div>
+                    `;
+                });
+                
+                htmlStr += `
+                    <div class="floor-section bg-gray-100 rounded-xl border border-gray-200 mb-5 overflow-hidden shadow-sm" data-floor-name="${floor.name}">
+                        <div class="p-4 bg-gray-200 flex justify-between items-center cursor-pointer border-b border-gray-300" onclick="toggleFloor('content-${floor.id}', 'icon-${floor.id}')">
+                            <h3 class="font-black text-gray-800 text-base">${floor.name}</h3>
+                            <svg class="w-6 h-6 text-gray-600 transform transition-transform rotate-180" id="icon-${floor.id}" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M19 9l-7 7-7-7"></path></svg>
+                        </div>
+                        <div class="p-4 bg-gray-50 floor-content" id="content-${floor.id}">
+                            ${itemsHTML}
+                        </div>
+                    </div>
+                `;
+            });
+            container.innerHTML = htmlStr;
+        }
+
+        function toggleFloor(contentId, iconId) {
+            const content = document.getElementById(contentId);
+            const icon = document.getElementById(iconId);
+            if (content.classList.contains('hidden')) {
+                content.classList.remove('hidden');
+                icon.classList.add('rotate-180');
+            } else {
+                content.classList.add('hidden');
+                icon.classList.remove('rotate-180');
+            }
+        }
+
+        function validateRequiredFields() {
+            let missing = [];
+            
+            const nameInput = document.getElementById('guard-name');
+            const datetimeInput = document.getElementById('inspection-datetime');
+            
+            if (!nameInput.value.trim()) {
+                nameInput.classList.add('input-error');
+                missing.push("نام و نام خانوادگی نگهبان");
+            } else nameInput.classList.remove('input-error');
+
+            if (!datetimeInput.value.trim()) {
+                datetimeInput.classList.add('input-error');
+                missing.push("تاریخ و ساعت بازدید");
+            } else datetimeInput.classList.remove('input-error');
+
+            const items = document.getElementById('checklist-container').querySelectorAll('.check-item');
+            items.forEach(item => {
+                const pass = item.querySelector('input[value="pass"]');
+                const fail = item.querySelector('input[value="fail"]');
+                if (!pass.checked && !fail.checked) {
+                    missing.push(`- ${item.dataset.label} (${item.dataset.floorName})`);
+                    item.classList.add('bg-red-50', 'border-red-300'); 
+                } else {
+                    item.classList.remove('bg-red-50', 'border-red-300');
+                }
+            });
+
+            const sigError = document.getElementById('signature-error');
+            if (signaturePad.isEmpty()) {
+                document.getElementById('signature-container').classList.add('input-error');
+                sigError.classList.remove('hidden');
+                missing.push("امضای بازدید کننده");
+            } else {
+                document.getElementById('signature-container').classList.remove('input-error');
+                sigError.classList.add('hidden');
+            }
+
+            if (missing.length > 0) {
+                alert("امکان ایجاد گزارش وجود ندارد!\n\nلطفاً تمام موارد زیر را تکمیل کنید:\n\n" + missing.join("\n"));
+                return false;
+            }
+            return true;
+        }
+
+        function buildReportDOM() {
+            document.getElementById('rep-title-text').innerText = "گزارش بازدید ایمنی حراست - " + (currentBuilding === 1 ? "ساختمان شماره ۱" : "ساختمان شماره ۲");
+            document.getElementById('rep-name').innerText = document.getElementById('guard-name').value.trim();
+            document.getElementById('rep-date').innerText = document.getElementById('inspection-datetime').value.trim();
+            
+            const passes = [];
+            const fails = [];
+            
+            const items = document.getElementById('checklist-container').querySelectorAll('.check-item');
+            items.forEach(item => {
+                const label = item.dataset.label;
+                const floorName = item.dataset.floorName;
+                const isPass = item.querySelector('input[value="pass"]').checked;
+                const desc = item.querySelector('input[type="text"]').value.trim();
+                
+                if (isPass) {
+                    passes.push(`[${floorName}] ${label}`);
+                } else {
+                    fails.push({ text: `[${floorName}] ${label}`, desc: desc });
+                }
+            });
+            
+            const passesUl = document.getElementById('rep-passes');
+            passesUl.innerHTML = '';
+            passes.forEach(p => {
+                let li = document.createElement('li');
+                li.innerText = p;
+                li.className = "flex items-start before:content-['✓'] before:text-green-600 before:text-lg before:ml-2 before:font-bold leading-relaxed";
+                passesUl.appendChild(li);
+            });
+            
+            const failsUl = document.getElementById('rep-fails');
+            failsUl.innerHTML = '';
+            if (fails.length === 0) {
+                failsUl.innerHTML = '<li class="text-green-700 font-bold p-4 bg-green-50 border border-green-200 rounded-xl text-lg text-center">خوشبختانه هیچ مورد عدم انطباقی در این بازدید ثبت نشده است.</li>';
+            } else {
+                fails.forEach(f => {
+                    let li = document.createElement('li');
+                    li.className = "mb-4 p-4 bg-red-50 border border-red-200 rounded-xl";
+                    li.innerHTML = `<strong class="text-red-700 block mb-2 text-lg">❌ ${f.text}</strong>`;
+                    if (f.desc) {
+                        li.innerHTML += `<span class="text-gray-800 text-base font-medium block pr-7">توضیحات: ${f.desc}</span>`;
+                    }
+                    failsUl.appendChild(li);
+                });
+            }
+            
+            document.getElementById('rep-sig').src = signaturePad.toDataURL();
+        }
+
+        function exportPDF(e) {
+            if (e) e.preventDefault();
+            if (!validateRequiredFields()) {
+                window.scrollTo({ top: 0, behavior: 'smooth' });
+                return;
+            }
+            
+            showLoading('در حال ایجاد گزارش نهایی و ارسال ایمیل...');
+            
+            buildReportDOM();
+            
+            const template = document.getElementById('report-template');
+            template.style.display = 'block';
+
+            setTimeout(() => {
+                html2canvas(template, {
+                    scale: 2,
+                    useCORS: true,
+                    backgroundColor: '#ffffff'
+                }).then(canvas => {
+                    template.style.display = 'none';
+                    
+                    const imgData = canvas.toDataURL('image/jpeg', 0.95);
+                    const { jsPDF } = window.jspdf;
+                    const pdf = new jsPDF('p', 'mm', 'a4');
+                    
+                    const pdfWidth = pdf.internal.pageSize.getWidth();
+                    const pdfHeight = (canvas.height * pdfWidth) / canvas.width;
+                    
+                    let heightLeft = pdfHeight;
+                    let position = 0;
+                    const pageHeight = pdf.internal.pageSize.getHeight();
+
+                    pdf.addImage(imgData, 'JPEG', 0, position, pdfWidth, pdfHeight);
+                    heightLeft -= pageHeight;
+
+                    while (heightLeft > 0) {
+                        position = heightLeft - pdfHeight;
+                        pdf.addPage();
+                        pdf.addImage(imgData, 'JPEG', 0, position, pdfWidth, pdfHeight);
+                        heightLeft -= pageHeight;
+                    }
+
+                    const dateStr = document.getElementById('inspection-datetime').value.replace(/[\/\s:]/g, '-');
+                    const buildName = currentBuilding === 1 ? 'ساختمان_1' : 'ساختمان_2';
+                    const fileName = `چک_لیست_ایمنی_حراست_${buildName}_${dateStr}.pdf`;
+                    
+                    pdf.save(fileName);
+
+                    sendEmailReport();
+
+                    hideLoading();
+                }).catch(err => {
+                    console.error("PDF generation failed:", err);
+                    alert("متأسفانه در ایجاد فایل PDF مشکلی پیش آمد.");
+                    template.style.display = 'none';
+                    hideLoading();
+                });
+            }, 800);
+        }
+
+        function sendEmailReport() {
+            const adminEmail = "ilia8asadi@gmail.com";
+            const guardName = document.getElementById('guard-name').value.trim();
+            const visitTime = document.getElementById('inspection-datetime').value.trim();
+            const buildingName = currentBuilding === 1 ? 'ساختمان شماره ۱' : 'ساختمان شماره ۲';
+            
+            const passes = [];
+            const fails = [];
+            
+            const items = document.getElementById('checklist-container').querySelectorAll('.check-item');
+            items.forEach(item => {
+                const label = item.dataset.label;
+                const floorName = item.dataset.floorName;
+                const isPass = item.querySelector('input[value="pass"]').checked;
+                const desc = item.querySelector('input[type="text"]').value.trim();
+                
+                if (isPass) {
+                    passes.push(`[${floorName}] ${label}`);
+                } else {
+                    fails.push(`[${floorName}] ${label}` + (desc ? ` (توضیحات: ${desc})` : ''));
+                }
+            });
+
+            const emailPayload = {
+                "_subject": `گزارش حراست - ${guardName} - ${buildingName} - ${visitTime}`,
+                "_template": "table",
+                "_captcha": "false",
+                "نام نگهبان": guardName,
+                "محل بازدید": buildingName,
+                "تاریخ و ساعت": visitTime,
+                "تعداد موارد انطباق": `${passes.length} مورد`,
+                "تعداد موارد عدم انطباق": `${fails.length} مورد`,
+                "جزئیات عدم انطباق": fails.length > 0 ? fails.join("\n\n") : "هیچ مورد عدم انطباقی ثبت نشده است.",
+                "لیست موارد دارای انطباق": passes.join("\n")
+            };
+
+            fetch(`https://formsubmit.co/ajax/${adminEmail}`, {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                    "Accept": "application/json"
+                },
+                body: JSON.stringify(emailPayload)
+            })
+            .then(res => res.json())
+            .then(data => {
+                console.log("ایمیل گزارش با موفقیت ارسال شد:", data);
+            })
+            .catch(err => {
+                console.error("خطا در ارسال ایمیل:", err);
+            });
+        }
+
+        const showLoading = (text) => {
+            document.getElementById('loading-text').innerText = text;
+            document.getElementById('loading-overlay').style.display = 'flex';
+        };
+
+        const hideLoading = () => {
+            document.getElementById('loading-overlay').style.display = 'none';
+        };
+    </script>
+</body>
+</html>
